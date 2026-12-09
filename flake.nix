@@ -65,6 +65,7 @@
             yosys
             gnumake
             verilator
+            lcov
             python3
             z3
             lz4
