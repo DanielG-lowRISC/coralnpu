@@ -14,9 +14,11 @@ module zvt#(
   localparam type VMERT_t = `VMERT_t(VLEN, PC_WIDTH),
   localparam type ZVT_RS_t = `ZVT_RS_t(VLEN, PC_WIDTH),
   localparam type VME_RTCMD_t = `VME_RTCMD_t(VLEN, PC_WIDTH),
-  localparam type MT_INFO_t = `MT_INFO_t(VLEN, PC_WIDTH),
+`ifdef RVVI_ON
   localparam type MISC_RTINFO_t = `MISC_RTINFO_t(PC_WIDTH),
-  localparam type PE_RTINFO_t = `PE_RTINFO_t(PC_WIDTH)
+  localparam type PE_RTINFO_t = `PE_RTINFO_t(PC_WIDTH),
+`endif
+  localparam type MT_INFO_t = `MT_INFO_t(VLEN, PC_WIDTH)
 )
 (
   clk,

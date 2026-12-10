@@ -9,8 +9,10 @@ module zvt_ctrl#(
   localparam type UOP_VME2LSU_t = `UOP_VME2LSU_t(VLEN, PC_WIDTH),
   localparam type UOP_LSU2VME_t = `UOP_LSU2VME_t(VLEN, PC_WIDTH),
   localparam type ZVT_RS_t = `ZVT_RS_t(VLEN, PC_WIDTH),
-  localparam type VME_RTCMD_t = `VME_RTCMD_t(VLEN, PC_WIDTH),
-  localparam type MISC_RTINFO_t = `MISC_RTINFO_t(PC_WIDTH)
+`ifdef RVVI_ON
+  localparam type MISC_RTINFO_t = `MISC_RTINFO_t(PC_WIDTH),
+`endif
+  localparam type VME_RTCMD_t = `VME_RTCMD_t(VLEN, PC_WIDTH)
 )
 (
   clk,

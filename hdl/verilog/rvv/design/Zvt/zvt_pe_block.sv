@@ -9,7 +9,9 @@ module zvt_pe_block#(
   localparam type BLKCMD_t = `BLKCMD_t(VLEN, PC_WIDTH),
   localparam type MULBULKRES_t = `MULBULKRES_t(VLEN, PC_WIDTH),
   localparam type ADDERTAG_t = `ADDERTAG_t(VLEN, PC_WIDTH),
+`ifdef RVVI_ON
   localparam type PE_RTINFO_t = `PE_RTINFO_t(PC_WIDTH),
+`endif
 
   parameter MULBULKPIPENUM  = 3,
   parameter ADDERPIPENUM    = 3,

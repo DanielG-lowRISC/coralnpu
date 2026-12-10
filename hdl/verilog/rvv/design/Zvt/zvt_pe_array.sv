@@ -11,7 +11,9 @@ module zvt_pe_array#(
   localparam type PEVAINFO_t = `PEVAINFO_t(VLEN, PC_WIDTH),
   localparam type PEVBINFO_t = `PEVBINFO_t(VLEN),
   localparam type BLKCMD_t = `BLKCMD_t(VLEN, PC_WIDTH),
+`ifdef RVVI_ON
   localparam type PE_RTINFO_t = `PE_RTINFO_t(PC_WIDTH),
+`endif
   localparam type MULBULKTAG_t = `MULBULKTAG_t(VLEN, PC_WIDTH),
 
   parameter MULBULKPIPENUM = 32'd3,
@@ -428,6 +430,8 @@ module zvt_pe_array#(
 
   for(genvar i=0; i<`NUM_BLK; i++) begin: peBlkID
     zvt_pe_block #(
+      .VLEN             (VLEN),
+      .PC_WIDTH         (PC_WIDTH),
       .MULBULKPIPENUM   (MULBULKPIPENUM),
       .ADDERPIPENUM     (ADDERPIPENUM),
       .BLKID            (2'(i))
