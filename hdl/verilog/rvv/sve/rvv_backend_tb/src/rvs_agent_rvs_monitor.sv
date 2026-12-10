@@ -221,7 +221,7 @@ task rvs_monitor::tx_monitor();
               2'b01: inst_32[6:0] = 7'b010_0111; // STORE
               2'b10: inst_32[6:0] = 7'b101_0111; // ARI
             endcase
-            inst_tr.bin2tr(inst_32, rvs_if.insts_rvs2cq[i].rs1);
+            void'(inst_tr.bin2tr(inst_32, rvs_if.insts_rvs2cq[i].rs1));
 `ifdef TB_SUPPORT
             inst_tr.pc = rvs_if.insts_rvs2cq[i].inst_pc;
 `else
@@ -319,7 +319,7 @@ task rvs_monitor::rx_monitor();
             2'b01: inst_32[6:0] = 7'b010_0111; // STORE
             2'b10: inst_32[6:0] = 7'b101_0111; // ARI
           endcase
-          inst_tr.bin2tr(inst_32, rvs_if.inst_pkg_cq2de[i].rs1);
+          void'(inst_tr.bin2tr(inst_32, rvs_if.inst_pkg_cq2de[i].rs1));
 `ifdef TB_SUPPORT
           inst_tr.pc = rvs_if.inst_pkg_cq2de[i].inst_pc;
 `else

@@ -144,8 +144,8 @@ class rvv_backend_test extends uvm_test;
 
   virtual task rand_mem(int unsigned mem_base, int unsigned mem_size);
     byte value;
-    env.lsu_agt.lsu_drv.mem.set_mem_range(mem_base, mem_size);
-    env.mdl.mem.set_mem_range(mem_base, mem_size);
+    void'(env.lsu_agt.lsu_drv.mem.set_mem_range(mem_base, mem_size));
+    void'(env.mdl.mem.set_mem_range(mem_base, mem_size));
     for(int byte_idx=mem_base; byte_idx<mem_size; byte_idx++) begin
       value = $urandom_range(0, 8'hFF);
       env.lsu_agt.lsu_drv.mem.set_mem(byte_idx, value);

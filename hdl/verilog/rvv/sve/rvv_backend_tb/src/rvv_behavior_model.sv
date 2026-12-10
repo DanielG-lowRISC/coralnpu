@@ -1092,7 +1092,7 @@ class alu_processor#(
   endfunction: new
 
   virtual function int get_xrf_wb_value(rvs_transaction inst_tr);
-    super.get_xrf_wb_value(inst_tr);
+    void'(super.get_xrf_wb_value(inst_tr));
     case(inst_tr.alu_inst)
       VWXUNARY0: begin
         case(inst_tr.src1_idx)
@@ -1483,7 +1483,7 @@ class alu_processor#(
   endfunction : _vdivu
   function TD _vdiv(T2 src2, T1 src1);
     logic signed [$bits(TD)-1:0] dest;
-    if(src2[$bits(T2)-1] == 1 && !(|src2[$bits(T2)-2:0]) && (&src1)) begin
+    if(src2 == (T2'(1) << ($bits(T2)-1)) && (&src1)) begin
       // To avoid float exception
       dest = $signed(src2);
     end else begin
@@ -1498,7 +1498,7 @@ class alu_processor#(
   endfunction : _vremu
   function TD _vrem(T2 src2, T1 src1);
     logic signed [$bits(TD)-1:0] dest;
-    if(src2[$bits(T2)-1] == 1 && !(|src2[$bits(T2)-2:0]) && (&src1)) begin
+    if(src2 == (T2'(1) << ($bits(T2)-1)) && (&src1)) begin
       // To avoid float exception
       dest = 0;
     end else begin
@@ -1960,7 +1960,7 @@ class lsu_processor extends uvm_component;
     int fof_f = 0;  // fault-only-first: field of that segment that faulted
     int evl_field;  // elements of the current field that were loaded
 
-    decode(inst_tr);
+    void'(decode(inst_tr));
     `uvm_info("MDL/LSU", "LSU decode done", UVM_HIGH)
     `uvm_info("MDL/LSU", $sformatf("\n%s", inst_tr.sprint()), UVM_HIGH);
 
@@ -2203,7 +2203,7 @@ class pmt_processor extends uvm_component;
     super.new(name, parent);
   endfunction: new 
 
-  function pmt_func(input rvv_behavior_model rvv_behavior_model_inst, input rvs_transaction inst_tr);
+  function void pmt_func(input rvv_behavior_model rvv_behavior_model_inst, input rvs_transaction inst_tr);
     vrf_sew8 = rvv_behavior_model_inst.vrf;
     vrf_sew16 = rvv_behavior_model_inst.vrf;
     vrf_sew32 = rvv_behavior_model_inst.vrf;

@@ -37,6 +37,7 @@ class lsu_driver extends uvm_driver # (lsu_transaction);
   extern function new(string name = "lsu_driver", uvm_component parent = null); 
   extern virtual function void build_phase(uvm_phase phase);
   extern virtual function void connect_phase(uvm_phase phase);
+  extern virtual function void end_of_elaboration_phase(uvm_phase phase);
   extern virtual task run_phase(uvm_phase phase);
   extern virtual function void final_phase(uvm_phase phase);
 
@@ -104,6 +105,11 @@ function void lsu_driver::connect_phase(uvm_phase phase);
     `uvm_fatal("NO_CONN", "Virtual port not connected to the actual interface instance");   
   end
 endfunction: connect_phase
+
+// The LSU driver is reactive: it is fed through inst_imp and the LSU interface, never by a sequencer.
+// Skip uvm_driver's check (its only one) that seq_item_port is connected, which would warn (DRVCONNECT).
+function void lsu_driver::end_of_elaboration_phase(uvm_phase phase);
+endfunction: end_of_elaboration_phase
 
 task lsu_driver::run_phase(uvm_phase phase);
   super.run_phase(phase);
@@ -462,7 +468,7 @@ function void lsu_driver::write_lsu_inst(rvs_transaction inst_tr);
   if(inst_tr.inst_type inside {LD, ST}) begin
     `uvm_info("LSU_DRV",$sformatf("LSU driver got inst_tr:\n%s",inst_tr.sprint()),UVM_HIGH)
     inst_queue.push_back(inst_tr);
-    lsu_uop_decode(inst_tr);
+    void'(lsu_uop_decode(inst_tr));
   end
 endfunction
 
