@@ -4022,7 +4022,8 @@ module rvv_backend_decode_unit_ari#(
         case(inst_funct6)
           VWRXUNARY0: begin
             if(vs2_opcode==VMV_S_X) begin
-              evl = 'b1;
+              // no element is written if vstart >= vl
+              evl = ({1'b0,csr_vstart} < csr_vl) ? 'b1 : 'b0;
             end
           end
         endcase
@@ -4033,7 +4034,8 @@ module rvv_backend_decode_unit_ari#(
         case(inst_funct6)
           VWRFUNARY0: begin
             if(vs2_opcode==VFMV_S_F) begin
-              evl = 'b1;
+              // no element is written if vstart >= vl
+              evl = ({1'b0,csr_vstart} < csr_vl) ? 'b1 : 'b0;
             end
           end
         endcase
