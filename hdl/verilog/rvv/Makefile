@@ -93,6 +93,11 @@ FP         ?= 0
 # result_ready back-pressure. ARBITER=0 connects every unit straight to the ROB, ready tied to 1.
 ARBITER    ?= 1
 $(if $(filter $(ARBITER),0 1),,$(error ARBITER must be 0 or 1, got '$(ARBITER)'))
+# UNMK_LOAD_NOHANDSHAKE=1 builds with UNMK_USCS_LOAD_NOHANDSHAKE, as CoralNPU does: unmasked
+# unit-stride/const-stride loads skip the rvv2lsu handshake (the LSU driver sends their data unasked).
+# 0 (default) hands every LSU uop to the LSU, which also exercises the LSU RS for those loads.
+UNMK_LOAD_NOHANDSHAKE ?= 0
+$(if $(filter $(UNMK_LOAD_NOHANDSHAKE),0 1),,$(error UNMK_LOAD_NOHANDSHAKE must be 0 or 1, got '$(UNMK_LOAD_NOHANDSHAKE)'))
 BENDER     ?= bender
 UVM_HOME  ?=
 UVM_VERBOSITY ?= UVM_LOW
@@ -128,7 +133,7 @@ DESIGN_PATH := $(RVV_ROOT)/design
 STD_PATH    := $(RVV_ROOT)/common
 RTL_INC_DIR := $(RVV_ROOT)/inc
 TB_PATH     := $(RVV_ROOT)/sve/rvv_backend_tb
-BUILD_PATH  := $(RVV_ROOT)/build/$(scfg)$(if $(filter-out VLEN_128,$(VLEN_DEFINE)),_vlen$(VLEN_DEFINE:VLEN_%=%))$(if $(filter 1,$(FP)),_fp)$(if $(filter 1,$(ZVT)),_zvt)$(if $(filter 1,$(TRACE)),_trace)$(if $(filter-out calculated-undisturbed-undisturbed-undisturbed,$(MASK_TAIL_TAG)),_tail_$(MASK_TAIL_TAG))$(if $(filter-out not_updated-whole,$(FOF_POST_FAULT)-$(FOF_SEGMENT)),_fof_$(FOF_POST_FAULT)-$(FOF_SEGMENT))$(if $(filter-out undisturbed-undisturbed-undisturbed-undisturbed,$(TILE_TAIL_TAG)),_ttail_$(TILE_TAIL_TAG))$(if $(filter 0,$(ARBITER)),_noarb)$(if $(filter-out line,$(COVERAGE)),_cov-$(COVERAGE))
+BUILD_PATH  := $(RVV_ROOT)/build/$(scfg)$(if $(filter-out VLEN_128,$(VLEN_DEFINE)),_vlen$(VLEN_DEFINE:VLEN_%=%))$(if $(filter 1,$(FP)),_fp)$(if $(filter 1,$(ZVT)),_zvt)$(if $(filter 1,$(TRACE)),_trace)$(if $(filter-out calculated-undisturbed-undisturbed-undisturbed,$(MASK_TAIL_TAG)),_tail_$(MASK_TAIL_TAG))$(if $(filter-out not_updated-whole,$(FOF_POST_FAULT)-$(FOF_SEGMENT)),_fof_$(FOF_POST_FAULT)-$(FOF_SEGMENT))$(if $(filter-out undisturbed-undisturbed-undisturbed-undisturbed,$(TILE_TAIL_TAG)),_ttail_$(TILE_TAIL_TAG))$(if $(filter 0,$(ARBITER)),_noarb)$(if $(filter 1,$(UNMK_LOAD_NOHANDSHAKE)),_nohs)$(if $(filter-out line,$(COVERAGE)),_cov-$(COVERAGE))
 TB_TOP      := rvv_backend_top
 
 # ------------------------------------------------------------------
@@ -172,7 +177,7 @@ TB_INCDIRS  := $(TB_PATH)/include $(TB_PATH)/src $(TB_PATH)/env \
 # Configurations (mirrors sve/rvv_backend_tb/Makefile)
 # ------------------------------------------------------------------
 # SVA (ASSERT_ON) uses `strong`, which Verilator does not support; opt in with ASSERT=1
-COMMON_DEFINES := TB_SUPPORT RVV_CONFIG_SVH $(if $(ASSERT),ASSERT_ON) PRECISE_RVVTRAP $(if $(filter 1,$(ARBITER)),ARBITER_ON) $(if $(filter 1,$(FP)),ZVE32F_ON) $(if $(filter 1,$(ZVT)),ZVT_ON)
+COMMON_DEFINES := TB_SUPPORT RVV_CONFIG_SVH $(if $(ASSERT),ASSERT_ON) PRECISE_RVVTRAP $(if $(filter 1,$(ARBITER)),ARBITER_ON) $(if $(filter 1,$(UNMK_LOAD_NOHANDSHAKE)),UNMK_USCS_LOAD_NOHANDSHAKE) $(if $(filter 1,$(FP)),ZVE32F_ON) $(if $(filter 1,$(ZVT)),ZVT_ON)
 ifeq ($(scfg),rvv_backend)
   RTL_DEFINES := $(COMMON_DEFINES) ISSUE_3_READ_PORT_6
 else ifeq ($(scfg),rvv_backend_i3rp6)
