@@ -31,6 +31,8 @@ else
 #                                  and merge their line coverage (COVERAGE=all|off to change)
 #   make regress-<suite>           regress-int, -fp, -zvt, ...: one list on the build it needs
 #   make regress-all               every regress*.list in turn
+#   make coverage                  regress-all, then merge the coverage of every test into
+#                                  outfiles/coverage_html/ (coverage-merge only merges)
 #   QUICK=1 on any of these        shorter tests (+qualify), results kept apart in *_quick
 #   make filelists                 only generate the filelists
 #   make show / make clean
@@ -419,7 +421,7 @@ regress-run: $(REGRESS_RUNS)
 REGRESS_COVERAGE = $(basename $(REGRESS_SUMMARY)).coverage
 .PHONY: regress-coverage
 regress-coverage:
-	@covs=$$(ls $(foreach r,$(REGRESS_RUNS),$(REGRESS_DIR)/$(r:regress/%=%)/coverage.dat) 2>/dev/null); \
+	@covs=$$(ls $(or $(COVERAGE_DATS),$(foreach r,$(REGRESS_RUNS),$(REGRESS_DIR)/$(r:regress/%=%)/coverage.dat)) 2>/dev/null); \
 	if [ -z "$$covs" ]; then echo "== coverage: no coverage.dat from any run"; exit 0; fi; \
 	rm -rf $(REGRESS_COVERAGE) $(REGRESS_COVERAGE).info $(REGRESS_COVERAGE)_html; \
 	$(VERILATOR_COVERAGE) --write $(REGRESS_COVERAGE).dat $$covs >/dev/null && \
@@ -440,6 +442,31 @@ $(addprefix regress-,$(REGRESS_SUITES)): regress-%:
 # Runs every suite even if one fails; fails if any did.
 regress-all:
 	@rc=0; for s in $(REGRESS_SUITES); do $(MAKE) --no-print-directory regress-$$s || rc=1; done; exit $$rc
+
+# `make coverage` is code coverage over every test: it runs every suite (regress-all), then merges
+# their coverage (coverage-merge) into outfiles/coverage.dat, .txt, .info, coverage/ (annotated
+# sources; uncovered lines start with %) and coverage_html/. It merges even if a test failed, but
+# then fails. `make regress` and `make regress-<suite>` still report the coverage of their one list.
+COVERAGE_ALL := $(RVV_ROOT)/outfiles/coverage$(QUICK_TAG)
+.PHONY: coverage coverage-merge regress-coverage-path
+coverage:
+	@test -n "$(COVERAGE_FLAGS)" || { echo "error: COVERAGE=off, nothing to collect"; exit 1; }
+	@rc=0; $(MAKE) --no-print-directory regress-all || rc=1; \
+	$(MAKE) --no-print-directory coverage-merge || rc=1; exit $$rc
+
+# Merges each suite's last coverage (its <list>.coverage.dat, in the build dir that suite uses)
+# without running anything. A suite that has not been run is reported and left out.
+coverage-merge:
+	@dats=""; \
+	$(foreach s,$(REGRESS_SUITES),d="$$($(MAKE) -s --no-print-directory regress-coverage-path list=$(call regress_list,$(s)) $(REGRESS_ARGS_$(s)))"; \
+	  if [ -f "$$d" ]; then dats="$$dats $$d"; else echo "== coverage: no coverage from suite $(s) ($$d), left out"; fi;) \
+	if [ -z "$$dats" ]; then echo "== coverage: no suite has coverage yet; run make coverage"; exit 1; fi; \
+	echo "== coverage: merging $$(echo $$dats | wc -w) suites"; \
+	$(MAKE) --no-print-directory regress-coverage COVERAGE_DATS="$$dats" REGRESS_COVERAGE=$(COVERAGE_ALL)
+
+# The merged coverage file regress-coverage writes for $(list) with the current build options.
+regress-coverage-path:
+	@echo $(REGRESS_COVERAGE).dat
 
 show:
 	@echo "scfg:     $(scfg)"
