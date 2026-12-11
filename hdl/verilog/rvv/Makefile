@@ -31,6 +31,7 @@ else
 #                                  and merge their line coverage (COVERAGE=all|off to change)
 #   make regress-<suite>           regress-int, -fp, -zvt, ...: one list on the build it needs
 #   make regress-all               every regress*.list in turn
+#   QUICK=1 on any of these        shorter tests (+qualify), results kept apart in *_quick
 #   make filelists                 only generate the filelists
 #   make show / make clean
 #
@@ -106,6 +107,15 @@ max_error ?= 1
 JOBS      ?= $(shell nproc)
 VERILATOR_FLAGS ?=
 PLUS_ARGS ?=
+# QUICK=1 passes +qualify to every simulation (sim, regress, regress-<suite>, regress-all, coverage):
+# tests run about 200 directed / 5000 random instructions instead of about 1000 / 100000. On ALU/LSU
+# directed tests that kept the same line and branch coverage in a sixth of the time, but rare events
+# (e.g. result back-pressure in the random tests) are hit less often. Quick runs keep their own results:
+# outfiles/<build>_quick/ and outfiles/coverage_quick*, never mixed with full-length ones.
+QUICK     ?= 0
+$(if $(filter $(QUICK),0 1),,$(error QUICK must be 0 or 1, got '$(QUICK)'))
+QUICK_TAG := $(if $(filter 1,$(QUICK)),_quick)
+SIM_PLUS_ARGS = $(if $(filter 1,$(QUICK)),+qualify) $(PLUS_ARGS)
 # Every run writes coverage.dat to its run directory; `make regress` merges them into
 # outfiles/<build>/<list>.coverage.dat. Settings other than the default get their own build dir.
 COVERAGE  ?= line
@@ -326,12 +336,12 @@ $(BUILD_PATH)/obj_dir/V$(TB_TOP): $(BUILD_PATH)/rtl.f $(BUILD_PATH)/tb.f $(TB_DE
 
 build: $(BUILD_PATH)/obj_dir/V$(TB_TOP)
 
-SIM_PATH = $(subst build,outfiles,$(BUILD_PATH))/$(test)$(if $(seed),.$(seed))
+SIM_PATH = $(subst build,outfiles,$(BUILD_PATH))$(QUICK_TAG)/$(test)$(if $(seed),.$(seed))
 
 sim: build
 	@mkdir -p $(SIM_PATH)
 	cd $(SIM_PATH) && $(BUILD_PATH)/obj_dir/V$(TB_TOP) \
-	  $(SEED_ARG) $(PLUS_ARGS) \
+	  $(SEED_ARG) $(SIM_PLUS_ARGS) \
 	  +UVM_TESTNAME=$(test) +UVM_VERBOSITY=$(UVM_VERBOSITY) \
 	  +UVM_MAX_QUIT_COUNT=$(max_error),NO +UVM_TIMEOUT=$(timeout) \
 	  2>&1 | tee $(SIM_PATH)/test.log
@@ -354,7 +364,7 @@ list            ?= $(TB_PATH)/regress.list
 seeds           ?= $(or $(seed),1)
 REGRESS_JOBS    ?= $(JOBS)
 REGRESS_TIMEOUT ?=
-REGRESS_DIR      = $(subst build,outfiles,$(BUILD_PATH))
+REGRESS_DIR      = $(subst build,outfiles,$(BUILD_PATH))$(QUICK_TAG)
 REGRESS_SUMMARY  = $(REGRESS_DIR)/$(basename $(notdir $(list))).summary
 REGRESS_TESTS   := $(shell grep -vE '^[[:space:]]*(\#|$$)' $(list) 2>/dev/null | awk '{print $$1}')
 REGRESS_RUNS    := $(foreach t,$(REGRESS_TESTS),$(foreach s,$(seeds),regress/$(t).$(s)))
@@ -385,7 +395,7 @@ regress-check:
 $(REGRESS_RUNS): regress/%: build regress-check
 	@t=$(basename $*); s=$(patsubst .%,%,$(suffix $*)); d=$(REGRESS_DIR)/$*; mkdir -p $$d; rm -f $$d/coverage.dat; \
 	( cd $$d && $(if $(REGRESS_TIMEOUT),timeout $(REGRESS_TIMEOUT)) $(BUILD_PATH)/obj_dir/V$(TB_TOP) \
-	    +verilator+seed+$$s +verilator+rand+reset+$(RAND_RESET) $(PLUS_ARGS) \
+	    +verilator+seed+$$s +verilator+rand+reset+$(RAND_RESET) $(SIM_PLUS_ARGS) \
 	    +UVM_TESTNAME=$$t +UVM_VERBOSITY=$(UVM_VERBOSITY) \
 	    +UVM_MAX_QUIT_COUNT=$(max_error),NO +UVM_TIMEOUT=$(timeout) > test.log 2>&1 ); rc=$$?; \
 	if [ $$rc = 0 ] && grep -qE 'UVM_ERROR :[[:space:]]*0$$' $$d/test.log \
