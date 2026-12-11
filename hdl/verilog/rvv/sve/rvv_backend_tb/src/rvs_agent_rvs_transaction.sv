@@ -2258,6 +2258,8 @@ function bit rvs_transaction::reserve_inst_check();
     return FAIL;
   end
 
+  // Without RVVCHECK_VSTART_VL the decoder executes vl == 0 / vstart >= evl instructions as no-ops.
+`ifdef RVVCHECK_VSTART_VL
   if((vl == 0) && (inst_type == ALU && alu_inst == VWFUNARY0 && alu_type == OPFVF)) begin
     // for vfmv.s.f, vl == 0 will be discarded in backend
     `uvm_warning("TR/INST_CHECK", $sformatf("pc=0x%8x: vl(%0d) == 0 of vfmv.s.f.", pc, vl));
@@ -2266,22 +2268,33 @@ function bit rvs_transaction::reserve_inst_check();
 
   if((vl == 0) && (inst_type == ALU && alu_inst inside {VWXUNARY0} && alu_type == OPMVX && src2_idx inside {VMV_S_X})) begin
     // for vmv.s.x, vl == 0 will be discarded in backend
-    `uvm_warning("TR/INST_CHECK", $sformatf("pc=0x%8x: vl(%0d) >= vlmax(%0d).", pc, vl, vlmax));
+    `uvm_warning("TR/INST_CHECK", $sformatf("pc=0x%8x: vl(%0d) == 0 of vmv.s.x.", pc, vl));
     return FAIL;
   end
+`endif
 
   if((inst_type == ALU && alu_inst == VSMUL_VMVNRR && alu_type == OPIVI) || 
      (inst_type inside {LD, ST} && lsu_mop == LSU_US && src2_type == FUNC && src2_idx == MASK) ||
      (inst_type inside {LD, ST} && lsu_mop == LSU_US && src2_type == FUNC && src2_idx == WHOLE_REG)
   ) begin
+`ifdef RVVCHECK_VSTART_VL
     if(vstart >= evl) begin
       `uvm_warning("TR/INST_CHECK", $sformatf("pc=0x%8x: vstart(%0d) >= evl(%0d).", pc, vstart, evl));
       return FAIL;
     end
+`endif
   end else if(
      (inst_type == ALU && alu_inst == VWFUNARY0 && alu_type == OPFVF) ||
+     (inst_type == ALU && alu_inst inside {VWXUNARY0} && alu_type == OPMVX && src2_idx inside {VMV_S_X})
+  ) begin
+`ifdef RVVCHECK_VSTART_VL
+    if(vstart >= vl) begin
+      `uvm_warning("TR/INST_CHECK", $sformatf("pc=0x%8x: vstart(%0d) >= vl(%0d).", pc, vstart, vl));
+      return FAIL;
+    end
+`endif
+  end else if(
      (inst_type == ALU && alu_inst inside {VFREDOSUM, VFREDUSUM, VFREDMIN, VFREDMAX}) ||
-     (inst_type == ALU && alu_inst inside {VWXUNARY0} && alu_type == OPMVX && src2_idx inside {VMV_S_X}) ||
      (inst_type == ALU && alu_inst inside {VMUNARY0} && src1_idx inside {VMSBF, VMSOF, VMSIF, VIOTA}) ||
      (inst_type == ALU && alu_inst inside {VREDSUM, VREDAND, VREDOR, VREDXOR, VREDMINU, VREDMIN, VREDMAXU, VREDMAX}) || 
      (inst_type == ALU && alu_inst inside {VWREDSUM, VWREDSUMU}) ||
@@ -2291,10 +2304,12 @@ function bit rvs_transaction::reserve_inst_check();
       `uvm_warning("TR/INST_CHECK", $sformatf("pc=0x%8x: vstart(%0d) != 0.", pc, vstart));
       return FAIL;
     end
+`ifdef RVVCHECK_VSTART_VL
     if(vstart >= vl) begin
       `uvm_warning("TR/INST_CHECK", $sformatf("pc=0x%8x: vstart(%0d) >= vl(%0d).", pc, vstart, vl));
       return FAIL;
     end
+`endif
   end else if(
      (inst_type == ALU && alu_inst inside {VWXUNARY0} && alu_type == OPMVV && src1_idx inside {VCPOP, VFIRST})
   ) begin
@@ -2309,10 +2324,12 @@ function bit rvs_transaction::reserve_inst_check();
   ) begin
     // for vmv.x.s, vstart >= vl is allowed and will not be discarded
   end else begin
+`ifdef RVVCHECK_VSTART_VL
     if(vstart >= vl) begin
-      `uvm_warning("TR/INST_CHECK", $sformatf("pc=0x%8x: vstart(%0d) >= evl(%0d).", pc, vl, evl));
+      `uvm_warning("TR/INST_CHECK", $sformatf("pc=0x%8x: vstart(%0d) >= vl(%0d).", pc, vstart, vl));
       return FAIL;
     end
+`endif
   end
 
 // operand check -------------------------------------------

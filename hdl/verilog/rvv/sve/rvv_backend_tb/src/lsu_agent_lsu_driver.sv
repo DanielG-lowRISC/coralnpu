@@ -658,6 +658,8 @@ function int lsu_driver::lsu_uop_decode(ref rvs_transaction inst_tr);
 
     lsu_uop_gen_delay(uop_tr);
     lsu_uop_gen_trap(uop_tr);
+    // With vstart >= evl no element is accessed, so nothing can fault.
+    if(vstart >= evl) uop_tr.trap_occured = 0;
     if(is_fof) begin
       // RVV spec: a fault-only-first load only takes a trap for a fault on element 0, which is in the
       // first uop. A fault on any later element trims vl instead (handled with ff_tail_index below).

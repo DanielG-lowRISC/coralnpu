@@ -66,6 +66,7 @@ class rvv_scoreboard extends uvm_scoreboard;
 	extern virtual task rt_checker();
 	extern virtual task vrf_checker();
 	extern virtual task mem_access_checker();
+  extern function void drop_unwritten_vregs(rvs_transaction tr, rvs_transaction other);
 
   // Without RVVI_ON the DUT's vmeRt retire record carries neither the FP status nor the tile data, so
   // the per-instruction fflags and the tile contents of a Zvt instruction retiring through it can't be
@@ -81,6 +82,18 @@ class rvv_scoreboard extends uvm_scoreboard;
 
 endclass: rvv_scoreboard
 
+
+// Removes the retired vregs of tr that have no byte strobe set and that other does not retire.
+function void rvv_scoreboard::drop_unwritten_vregs(rvs_transaction tr, rvs_transaction other);
+  for(int i=tr.rt_vrf_index.size()-1; i>=0; i--) begin
+    if(tr.rt_vrf_strobe[i] === '0 && !(tr.rt_vrf_index[i] inside {other.rt_vrf_index})) begin
+      tr.rt_vrf_index.delete(i);
+      tr.rt_vrf_strobe.delete(i);
+      tr.rt_vrf_data.delete(i);
+      if(i < tr.rt_vrf_old.size()) tr.rt_vrf_old.delete(i);
+    end
+  end
+endfunction: drop_unwritten_vregs
 
 function rvv_scoreboard::new(string name = "rvv_scoreboard", uvm_component parent);
   super.new(name,parent);
@@ -210,6 +223,8 @@ task rvv_scoreboard::rt_checker();
       // end
 
       // VRF check
+      drop_unwritten_vregs(rvs_tr, mdl_tr);
+      drop_unwritten_vregs(mdl_tr, rvs_tr);
       if(rvs_tr.rt_vrf_index.size() != mdl_tr.rt_vrf_index.size()) begin
         `uvm_error("RT_CHECKER", $sformatf("Retire VRF quantity mismatch:\nDUT retired %0d vregs, \nMDL retired %0d vregs.", 
                                             rvs_tr.rt_vrf_index.size(),

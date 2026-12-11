@@ -35,6 +35,7 @@ class rvv_behavior_model extends uvm_component;
 
   bit ill_inst_en = 0;
   bit all_one_for_agn = 0;
+  bit no_elm_op = 0; // current instruction writes no VRF element
 
   // vcsr
   agnostic_e        vma;
@@ -150,6 +151,7 @@ class rvv_behavior_model extends uvm_component;
 
   extern function logic [31:0] elm_fetch(operand_type_e reg_type, int reg_idx, int elm_idx, int eew);
   extern function void elm_writeback(logic [31:0] result, operand_type_e reg_type, int reg_idx, int elm_idx, int eew, bit strobe=1);
+  extern function bit zero_elm_inst(rvs_transaction inst_tr);
 
 endclass: rvv_behavior_model
 
@@ -435,6 +437,13 @@ endclass: rvv_behavior_model
           end
           elm_idx_max = inst_tr.elm_idx_max;
           evl         = inst_tr.evl;
+          no_elm_op   = zero_elm_inst(inst_tr);
+          // vmv.s.x, vfmv.s.f ignore vstart
+          if(inst_tr.inst_type == ALU && ((inst_tr.alu_inst == VWXUNARY0 && inst_tr.alu_type == OPMVX && inst_tr.src2_idx == VMV_S_X) ||
+                                          (inst_tr.alu_inst == VWFUNARY0 && inst_tr.alu_type == OPFVF))) begin
+            vstart = 0;
+          end
+          if(no_elm_op) `uvm_info("MDL", $sformatf("pc=0x%8x: no element to operate on (vstart=%0d, vl=%0d), no VRF write.", inst_tr.pc, inst_tr.vstart, inst_tr.vl), UVM_LOW)
           // --------------------------------------------------
           // 1. Decode - Get eew & emul
           pc = inst_tr.pc;
@@ -509,7 +518,7 @@ endclass: rvv_behavior_model
           // 3. Operate elements
           if(is_permutation_inst == 1) begin //is_permutation_inst
             pmt_inst.PMT_INIT(this,inst_tr);
-            pmt_inst.pmt_func(this,inst_tr);
+            if(!no_elm_op) pmt_inst.pmt_func(this,inst_tr);
 `ifdef ZVT_ON
           end else if(inst_tr.is_zvt_inst) begin
             zvt_proc.exe(this, inst_tr);
@@ -960,6 +969,7 @@ endclass: rvv_behavior_model
   function void rvv_behavior_model::elm_writeback(logic [31:0] result, operand_type_e reg_type, int reg_idx, int elm_idx, int eew, bit strobe = 1);
     int bit_count;
     bit_count = eew;
+    if(no_elm_op && reg_type inside {VRF, SCALAR}) return;
     case(reg_type)
       VRF: begin
         reg_idx = elm_idx / (`VLEN / eew) + reg_idx;
@@ -983,6 +993,22 @@ endclass: rvv_behavior_model
       end
     endcase
   endfunction: elm_writeback
+
+  // Whether vstart >= the number of elements inst_tr covers.
+  function bit rvv_behavior_model::zero_elm_inst(rvs_transaction inst_tr);
+    int elm_cnt;
+    if(inst_tr.dest_type inside {XRF, FRF}) return 0;
+    if(inst_tr.inst_type inside {LD, ST} && inst_tr.lsu_mop == LSU_US && inst_tr.src2_type == FUNC && inst_tr.src2_idx == MASK) begin
+      elm_cnt = (inst_tr.vl + 7) / 8;
+    end else if(inst_tr.inst_type inside {LD, ST} && inst_tr.lsu_mop == LSU_US && inst_tr.src2_type == FUNC && inst_tr.src2_idx == WHOLE_REG) begin
+      elm_cnt = (inst_tr.lsu_nf + 1) * `VLEN / int'(inst_tr.lsu_eew);
+    end else if(inst_tr.inst_type == ALU && inst_tr.alu_inst == VSMUL_VMVNRR && inst_tr.alu_type == OPIVI) begin
+      elm_cnt = ((inst_tr.src1_idx + 1) * `VLENB(VLEN)) >> int'(inst_tr.vsew);
+    end else begin
+      elm_cnt = inst_tr.vl;
+    end
+    return inst_tr.vstart >= elm_cnt;
+  endfunction: zero_elm_inst
 
   task rvv_behavior_model::vrf_mdl();
     vrf_transaction tr;
